@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Secure VFS Vault</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+    body {
+      margin: 0;
+      height: 100vh;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+    .container {
+      backdrop-filter: blur(12px);
+      background: rgba(255,255,255,0.1);
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+      padding: 40px;
+      width: 350px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    h1 { margin-bottom: 20px; }
+    h3 { color: #ddd; margin-bottom: 10px; }
+    input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      margin-bottom: 10px;
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 15px;
+    }
+    input::placeholder { color: #ccc; }
+    button {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      border: none;
+      color: white;
+      padding: 10px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.3s;
+      width: 100%;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.85; transform: scale(1.03); }
+    .divider {
+      height: 1px;
+      background: rgba(255,255,255,0.2);
+      margin: 20px 0;
+    }
+    p.flash { color: #00ffb3; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 Secure VFS Vault</h1>
+
+    <h3>Create Vault</h3>
+    <form action="/create_vault" method="POST">
+      <input type="password" name="password" placeholder="Vault Password" required>
+      <button type="submit">Create Vault</button>
+    </form>
+
+    <div class="divider"></div>
+
+    <h3>Unlock Vault</h3>
+    <form action="/unlock_vault" method="POST">
+      <input type="password" name="password" placeholder="Vault Password" required>
+      <button type="submit">Unlock Vault</button>
+    </form>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <p class="flash">{{ messages[0] }}</p>
+      {% endif %}
+    {% endwith %}
+  </div>
+</body>
+</html>

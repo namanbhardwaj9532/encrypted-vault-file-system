@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vault Explorer</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg1:#0f1720; --bg2:#1f2937; --accent1:#00c6ff; --accent2:#0072ff;
+      --card-bg: rgba(255,255,255,0.04); --muted:#9aa4b2;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial;}
+    html,body{height:100%;margin:0;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#e6eef6}
+    .container{max-width:1200px;margin:32px auto;padding:24px}
+    .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+    .brand{display:flex;gap:14px;align-items:center}
+    .brand h1{font-size:20px;margin:0}
+    .path{color:var(--muted);font-size:13px}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:linear-gradient(90deg,var(--accent1),var(--accent2));border:none;padding:8px 12px;border-radius:8px;color:#041027;font-weight:600;cursor:pointer}
+    .secondary{background:var(--glass);color:#dbe9ff;border:1px solid rgba(255,255,255,0.04)}
+    .toolbar{display:flex;gap:8px;align-items:center}
+    .search{padding:8px 12px;border-radius:8px;border:none;background:rgba(255,255,255,0.03);color:#e6eef6;min-width:220px}
+    .actions{display:flex;gap:8px}
+    .panel{display:grid;grid-template-columns:320px 1fr;gap:20px}
+    .sidebar{background:var(--card-bg);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    .section{background:var(--glass);padding:12px;border-radius:10px;margin-bottom:12px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="text"], input[type="file"], textarea{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-top:8px}
+    .card{background:var(--card-bg);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.035);display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .14s,box-shadow .14s;cursor:default}
+    .card:hover{transform:translateY(-6px);box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    .icon{font-size:34px}
+    .name{font-size:14px;word-break:break-word;color:#dbe9ff;text-align:center}
+    .meta{font-size:12px;color:var(--muted)}
+    .card .row{display:flex;gap:8px;align-items:center}
+    .linkbtn{color:var(--accent1);cursor:pointer;font-weight:600;text-decoration:none}
+    .muted{color:var(--muted);font-size:12px}
+    .delete{color:#ff7b7b;text-decoration:none}
+    /* dropzone */
+    .dropzone{border:2px dashed rgba(255,255,255,0.04);padding:18px;border-radius:10px;text-align:center;color:var(--muted)}
+    .dropzone.dragover{background:rgba(0,198,255,0.03);border-color:rgba(0,198,255,0.25)}
+    /* preview modal */
+    .modal{display:none;position:fixed;inset:0;background:linear-gradient(rgba(2,6,23,0.6),rgba(2,6,23,0.9));z-index:1200;align-items:center;justify-content:center;padding:20px}
+    .modal.active{display:flex}
+    .modal-card{background:#071025;padding:18px;border-radius:10px;max-width:1100px;width:100%;max-height:90vh;overflow:auto}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .modal-body{margin-top:12px}
+    iframe,img,video{max-width:100%;border-radius:8px}
+    pre{white-space:pre-wrap;background:#041025;padding:12px;border-radius:8px;overflow:auto;color:#cfeaff}
+    .sort-select{padding:6px;border-radius:8px;border:none;background:rgba(255,255,255,0.02);color:inherit}
+    .empty{padding:24px;border-radius:8px;background:rgba(255,255,255,0.02);color:var(--muted);text-align:center}
+    @media(max-width:880px){.panel{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav">
+      <div class="brand">
+        <h1>🔐 Vault Explorer</h1>
+        <div class="path">/root{% for p in path %}/{{ p }}{% endfor %}</div>
+      </div>
+
+      <div class="controls">
+        <div class="toolbar">
+          <input id="search" class="search" placeholder="Search files & folders..." oninput="renderGrid()" />
+          <select id="sort" class="sort-select" onchange="renderGrid()">
+            <option value="name_asc">Name ↑</option>
+            <option value="name_desc">Name ↓</option>
+            <option value="type">Type</option>
+          </select>
+          <button class="btn secondary" onclick="goBack()">⬅ Back</button>
+          <form id="logoutForm" action="/logout" method="get" style="display:inline">
+            <button type="submit" class="btn secondary">Logout</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <aside class="sidebar">
+        <div class="section">
+          <h4 style="margin:0 0 8px 0">📁 New Folder</h4>
+          <form action="/create_folder" method="POST">
+            <input type="text" name="folder_name" placeholder="Folder name" required />
+            <div style="margin-top:8px">
+              <button class="btn" type="submit">Create Folder</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section">
+          <h4 style="margin:0 0 8px 0">📤 Upload</h4>
+          <div id="dropzone" class="dropzone">
+            Drag & drop files here or
+            <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data" style="display:inline">
+              <input id="fileInput" name="file" type="file" style="display:none" onchange="submitUpload()" />
+              <button type="button" class="btn" onclick="document.getElementById('fileInput').click()">Choose File</button>
+            </form>
+            <div style="margin-top:8px" class="muted">Uploads go to current folder</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h4 style="margin:0 0 8px 0">✍ Create Text</h4>
+          <form action="/write_text" method="POST">
+            <input type="text" name="filename" placeholder="notes.txt" required />
+            <textarea name="content" placeholder="Write text..." required></textarea>
+            <div style="margin-top:8px"><button class="btn" type="submit">Save Text</button></div>
+          </form>
+        </div>
+
+        <div class="section">
+          <h4 style="margin:0 0 8px 0">Tips</h4>
+          <div class="muted">Double-click a folder card to open it. Use the preview modal for images, video, pdf and text.</div>
+        </div>
+      </aside>
+
+      <main>
+        <h2 style="margin-top:0">📂 Contents</h2>
+
+        <div id="grid" class="grid" ondragover="onDragOver(event)" ondrop="onDrop(event)">
+          {% set item_list = items.items() | list %}
+          {% if item_list|length == 0 %}
+            <div class="empty">This folder is empty — upload files or create a folder.</div>
+          {% endif %}
+
+          {% for name, node in items.items() %}
+            <div class="card" role="button" data-name="{{ name|e }}" data-type="{{ node.type }}">
+              <div class="icon" aria-hidden>
+                {% if node.type == "folder" %}
+                  📁
+                {% else %}
+                  {% set ext = name.split('.')|last|lower %}
+                  {% if ext in ['png','jpg','jpeg','gif','webp'] %}🖼️
+                  {% elif ext in ['mp4','webm','ogg'] %}🎞️
+                  {% elif ext in ['mp3','wav'] %}🎧
+                  {% elif ext == 'pdf' %}📄
+                  {% elif ext in ['txt','md','json','csv','log'] %}📝
+                  {% else %}📦{% endif %}
+                {% endif %}
+              </div>
+
+              <div class="name" title="{{ name }}">{{ name }}</div>
+              <div class="meta">
+                {% if node.type == "folder" %}
+                  <span class="muted">Folder</span>
+                {% else %}
+                  <span class="muted">{{ (name.split('.')|last).upper() }} file</span>
+                {% endif %}
+              </div>
+
+              <div class="row" style="margin-top:8px">
+                {% if node.type == "folder" %}
+                  <a class="linkbtn" href="/open/{{ name|urlencode }}">Open</a>
+                {% else %}
+                  <a class="linkbtn" href="javascript:void(0)" onclick="previewFile(this.closest('.card').dataset.name)">Preview</a>
+                  <span style="color:var(--muted)">|</span>
+                  <a class="linkbtn" href="/download/{{ name|urlencode }}">Download</a>
+                {% endif %}
+                <span style="flex:1"></span>
+                <a class="delete" href="/delete/{{ name|urlencode }}">Delete</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- PREVIEW MODAL -->
+  <div id="previewModal" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <strong id="previewTitle">Preview</strong>
+          <div id="previewSubtitle" class="muted" style="font-size:13px"></div>
+        </div>
+        <div>
+          <button class="btn secondary" onclick="downloadCurrent()">Download</button>
+          <button class="btn" onclick="closeModal()">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" id="previewBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // Utilities
+    const gridEl = document.getElementById('grid');
+    const searchEl = document.getElementById('search');
+    const sortEl = document.getElementById('sort');
+    const previewModal = document.getElementById('previewModal');
+    const previewBody = document.getElementById('previewBody');
+    const previewTitle = document.getElementById('previewTitle');
+    const previewSubtitle = document.getElementById('previewSubtitle');
+    let currentPreview = null;
+
+    function goBack(){ window.location.href = '/back'; }
+
+    function submitUpload(){ document.getElementById('uploadForm').submit(); }
+
+    // Drag & drop
+    const dz = document.getElementById('dropzone');
+    function onDragOver(e){ e.preventDefault(); dz.classList.add('dragover'); }
+    function onDrop(e){
+      e.preventDefault(); dz.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if(!files.length) return;
+      const fd = new FormData();
+      fd.append('file', files[0]);
+      fetch('/upload', { method:'POST', body: fd }).then(()=> location.reload()).catch(()=> alert('Upload failed'));
+    }
+
+    // Render helpers (client-side filtering & sorting)
+    function renderGrid(){
+      const q = searchEl.value.trim().toLowerCase();
+      const sort = sortEl.value;
+      const cards = Array.from(gridEl.querySelectorAll('.card'));
+      let arr = cards.filter(c => {
+        const name = c.dataset.name.toLowerCase();
+        return name.includes(q);
+      });
+      if(sort === 'name_asc') arr.sort((a,b)=> a.dataset.name.localeCompare(b.dataset.name));
+      if(sort === 'name_desc') arr.sort((a,b)=> b.dataset.name.localeCompare(a.dataset.name));
+      if(sort === 'type') arr.sort((a,b)=> a.dataset.type.localeCompare(b.dataset.type) || a.dataset.name.localeCompare(b.dataset.name));
+      // re-attach
+      gridEl.innerHTML = '';
+      if(arr.length === 0){
+        gridEl.innerHTML = '<div class="empty">No results</div>';
+        return;
+      }
+      arr.forEach(c=> gridEl.appendChild(c));
+    }
+
+    // Preview logic
+    function previewFile(name){
+      currentPreview = name;
+      previewTitle.textContent = name;
+      previewSubtitle.textContent = '';
+      previewBody.innerHTML = '<div class="muted">Loading preview…</div>';
+      previewModal.classList.add('active');
+      fetch('/preview/' + encodeURIComponent(name))
+        .then(async res => {
+          const ct = res.headers.get('Content-Type') || '';
+          previewSubtitle.textContent = ct;
+          if(ct.startsWith('image/')){
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            previewBody.innerHTML = `<img src="${url}" alt="${name}">`;
+          } else if(ct.startsWith('video/')){
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            previewBody.innerHTML = `<video controls src="${url}"></video>`;
+          } else if(ct.startsWith('audio/')){
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            previewBody.innerHTML = `<audio controls src="${url}"></audio>`;
+          } else if(ct === 'application/pdf'){
+            previewBody.innerHTML = `<iframe src="/preview/${encodeURIComponent(name)}" style="height:70vh;border:none"></iframe>`;
+          } else if(ct.startsWith('text/') || ct.includes('json') || ct.includes('xml')){
+            const txt = await res.text();
+            previewBody.innerHTML = `<pre>${escapeHtml(txt)}</pre>`;
+          } else {
+            // unknown binary: show download link
+            previewBody.innerHTML = `<div class="empty">Preview not available. <a class="linkbtn" href="/download/${encodeURIComponent(name)}">Download</a></div>`;
+          }
+        })
+        .catch(()=> { previewBody.innerHTML = '<div class="empty">Preview failed</div>'; });
+    }
+
+    function closeModal(){
+      previewModal.classList.remove('active');
+      previewBody.innerHTML = '';
+      currentPreview = null;
+    }
+
+    function downloadCurrent(){
+      if(!currentPreview) return;
+      window.location.href = '/download/' + encodeURIComponent(currentPreview);
+    }
+
+    function escapeHtml(str){
+      return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Double-click folder open
+    document.addEventListener('dblclick', (e)=>{
+      const card = e.target.closest('.card');
+      if(!card) return;
+      if(card.dataset.type === 'folder'){
+        const name = card.dataset.name;
+        window.location.href = '/open/' + encodeURIComponent(name);
+      }
+    });
+
+    // initialize
+    window.addEventListener('load', ()=> {
+      renderGrid();
+      // keyboard: press "/" to focus search
+      window.addEventListener('keydown', (e)=> { if(e.key === '/') { e.preventDefault(); searchEl.focus(); } });
+    });
+  </script>
+</body>
+</html>

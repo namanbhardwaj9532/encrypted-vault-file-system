@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+tempCodeRunnerFile.py
+tempCodeRunnerFile
+
+# Ignore vault containers and saved state
+*.vfs
+vault_state.json
+vault_state*.json
+vaults/
